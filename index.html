@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 脊柱力矩與槓桿互動實驗室 — HKDSE / IGCSE</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Ccircle cx='14' cy='38' r='7' fill='%2310b981'/%3E%3Cline x1='14' y1='38' x2='54' y2='38' stroke='%2394a3b8' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M38 38 L16 24' stroke='%238b3dff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M36 38 V54 M52 38 V54' stroke='%23ef4444' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: rgba(148, 163, 184, 0.24);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --purple: #8b3dff;
+      --red: #ef4444;
+      --orange: #f97316;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans HK", "PingFang HK", "Hiragino Sans CNS", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: 0.2px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, select {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    button:hover:not(:disabled), select:hover { border-color: var(--accent); background: #263449; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #7dd3fc; }
+    .lang-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    .lang-switch button { border: none; border-radius: 0; background: transparent; padding: 7px 12px; color: var(--muted); }
+    .lang-switch button.active { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 455px; min-height: 0; }
+    #viewport { position: relative; background: #0f172a; min-height: 320px; min-width: 0; }
+    #canvas3d { display: block; width: 100%; height: 100%; }
+    .hud-overlay {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hud-left { display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
+    .telemetry {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+    .telemetry span strong { margin-left: 4px; }
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .click-tip {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-width: 340px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .click-tip.hidden { display: none; }
+    .tip-close { padding: 2px 7px; font-size: 12px; line-height: 1.2; flex-shrink: 0; border-radius: 6px; }
+    .onboard-strip {
+      position: absolute;
+      right: 16px;
+      bottom: 14px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+    .hidden { display: none !important; }
+    #webglFallback {
+      position: absolute;
+      inset: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 24px;
+    }
+    #partInspector {
+      position: absolute;
+      left: 16px;
+      bottom: 48px;
+      max-width: 440px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+    }
+    .insp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 12px; }
+    .insp-head span { font-size: 12px; color: var(--accent); font-weight: 700; }
+    #btnCloseInspector { min-width: 58px; min-height: 32px; padding: 4px 10px; font-size: 12px; }
+    #partName { font-size: 16px; font-weight: 800; margin-bottom: 6px; color: #fde68a; }
+    #partDesc { font-size: 13px; line-height: 1.5; color: #e2e8f0; }
+
+    aside { background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); background: #0f172a; flex-shrink: 0; }
+    .tab-btn { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding: 12px 6px; font-size: 13px; }
+    .tab-btn.active { background: rgba(56, 189, 248, 0.1); border-bottom-color: var(--accent); color: var(--accent); }
+    .tab-body { flex: 1; overflow-y: auto; padding: 14px 16px 18px; }
+    .section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .section h3, details.section > summary { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-bottom: 9px; list-style: none; }
+    details.section > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-bottom: 0; user-select: none; }
+    details.section[open] > summary { margin-bottom: 10px; color: #cbd5e1; }
+    details.section > summary::after { content: '▾'; font-size: 12px; color: var(--accent); }
+    details.section:not([open]) > summary::after { content: '▸'; }
+
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .slider-wrap { margin-top: 8px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
+    .slider-head strong { color: #7dd3fc; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .slider-ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+
+    .status-banner { padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1.45; margin-bottom: 12px; border: 1px solid; }
+    .status-safe { background: rgba(16, 185, 129, 0.14); border-color: #10b981; color: #a7f3d0; }
+    .status-warn { background: rgba(245, 158, 11, 0.16); border-color: #f59e0b; color: #fde68a; }
+    .status-danger { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; color: #fecaca; }
+    .status-prompt { background: rgba(56, 189, 248, 0.16); border-color: #38bdf8; color: #bae6fd; }
+
+    .formula-step { padding: 6px 8px; border-left: 3px solid var(--accent); margin: 6px 0; background: rgba(15, 23, 42, 0.65); border-radius: 5px; font-size: 12.5px; line-height: 1.5; }
+    .formula-step .lbl { font-weight: 700; color: #fde68a; display: block; margin-bottom: 2px; }
+    .formula-step .eq { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #e2e8f0; }
+
+    #diagramCanvas { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); display: block; }
+    #partPicker { width: 100%; margin-top: 4px; }
+
+    .glossary-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .glossary-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.4; }
+    .glossary-table td:first-child { font-weight: 700; color: #fde68a; white-space: nowrap; padding-right: 8px; }
+    .glossary-table td:nth-child(2) { color: #7dd3fc; font-weight: 600; padding-right: 8px; }
+
+    .quiz-meta { font-size: 12px; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+    .quiz-sync-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; margin-bottom: 10px; }
+    .quiz-q { font-size: 15px; font-weight: 700; line-height: 1.5; margin-bottom: 12px; }
+    .quiz-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .quiz-opt { text-align: left; padding: 10px 12px; line-height: 1.4; }
+    .quiz-opt.correct { background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #ecfdf5; }
+    .quiz-opt.wrong { background: rgba(225, 29, 72, 0.25); border-color: #fb7185; color: #ffe4e6; }
+    .quiz-fb { padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
+    .quiz-fb.ok { background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; }
+    .quiz-fb.bad { background: rgba(225, 29, 72, 0.16); border: 1px solid #fb7185; }
+    .quiz-summary { padding: 14px; border-radius: 10px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--accent); margin-bottom: 12px; }
+    .quiz-summary h4 { color: #fde68a; font-size: 15px; margin-bottom: 6px; }
+    .quiz-summary p { font-size: 13px; line-height: 1.5; margin-bottom: 10px; color: #e2e8f0; }
+
+    .aside-footer { border-top: 1px solid var(--border); padding: 8px 14px; font-size: 11px; color: var(--muted); background: #0f172a; flex-shrink: 0; }
+
+    @media (max-width: 1024px) {
+      body { height: auto; min-height: 100dvh; overflow-y: auto; }
+      main { grid-template-columns: 1fr; }
+      #viewport { height: 54vh; min-height: 320px; }
+      aside { border-left: none; border-top: 1px solid var(--border); }
+      .onboard-strip { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+    @media print {
+      body { height: auto; overflow: visible; background: #fff; color: #0f172a; }
+      header, #viewport, .tabs, #liveStatusBox, #panel-controls, #panel-quiz, .aside-footer, details.glossary-sec { display: none !important; }
+      main { display: block; }
+      aside { border: none; background: #fff; }
+      #panel-diagram { display: block !important; }
+      .section, .formula-step { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+      .formula-step .lbl, .formula-step .eq { color: #0f172a; }
+    }
+  </style>
+  <link rel="modulepreload" href="./vendor/three/three.module.js" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 data-i18n="appTitle">3D 脊柱力矩與槓桿物理實驗室</h1>
+      <p data-i18n="appSubtitle"></p>
+    </div>
+    <div class="header-actions">
+      <button id="btnView3d" data-i18n="view3d"></button>
+      <button id="btnViewSide" data-i18n="viewSide"></button>
+      <button id="btnViewPivot" data-i18n="viewPivot"></button>
+      <button id="btnResetView" data-i18n="resetView"></button>
+      <button id="btnResetSim" data-i18n="resetSim"></button>
+      <div class="lang-switch" role="group" aria-label="Language switch">
+        <button id="btnLangZh" data-lang="zh" class="active" aria-pressed="true">中文</button>
+        <button id="btnLangEn" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="viewport" aria-label="3D Spine Biomechanics Viewport">
+      <canvas id="canvas3d"></canvas>
+      <div class="hud-overlay">
+        <div class="hud-left">
+          <div class="telemetry">
+            <span>θ:<strong id="valPosture" style="color:#7dd3fc;">0°</strong></span>
+            <span>F:<strong id="valF" style="color:#c084fc;">3290 N</strong></span>
+            <span>R∥:<strong id="valRalong" style="color:#34d399;">3240 N</strong></span>
+            <span>Ratio:<strong id="valRatio" style="color:#f87171;">6.5×</strong></span>
+          </div>
+          <div class="legend-bar" aria-label="Vector legend">
+            <span class="leg-item"><span class="dot" style="background:#8b3dff;"></span><span data-i18n="legendF"></span></span>
+            <span class="leg-item"><span class="dot" style="background:#ef4444;"></span><span data-i18n="legendW"></span></span>
+            <span class="leg-item"><span class="dot" style="background:#f97316;"></span><span data-i18n="legendL"></span></span>
+            <span class="leg-item"><span class="dot" style="background:#10b981;"></span><span data-i18n="legendR"></span></span>
+            <span class="leg-item"><span class="dot" style="background:#38bdf8;"></span><span data-i18n="legendArm"></span></span>
+          </div>
+        </div>
+        <div id="clickTipBox" class="click-tip">
+          <span data-i18n="clickHint"></span>
+          <button id="btnDismissTip" class="tip-close" type="button" aria-label="Dismiss">×</button>
+        </div>
+      </div>
+
+      <div id="onboardStrip" class="onboard-strip" data-i18n="onboardHint"></div>
+
+      <div id="webglFallback" class="hidden" role="alert">
+        <h2 data-i18n="webglErrTitle"></h2>
+        <p data-i18n="webglErrDesc" style="max-width:440px;color:#cbd5e1;font-size:14px;line-height:1.5;"></p>
+      </div>
+
+      <div id="partInspector" class="hidden" role="region" aria-live="polite">
+        <div class="insp-head">
+          <span data-i18n="inspectorTitle"></span>
+          <button id="btnCloseInspector" data-i18n="close" type="button"></button>
+        </div>
+        <div id="partName"></div>
+        <div id="partDesc"></div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="tabs" role="tablist" aria-label="Lab sections">
+        <button id="tab-controls" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-controls" data-tab="controls" data-i18n="tabControls"></button>
+        <button id="tab-diagram" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-diagram" data-tab="diagram" data-i18n="tabDiagram"></button>
+        <button id="tab-quiz" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-quiz" data-tab="quiz" data-i18n="tabQuiz"></button>
+      </div>
+
+      <div class="tab-body">
+        <div id="liveStatusBox" class="status-banner status-danger" aria-live="polite"></div>
+
+        <!-- TAB 1: CONTROLS -->
+        <div id="panel-controls" class="tab-panel" role="tabpanel" aria-labelledby="tab-controls">
+          <details class="section" open>
+            <summary data-i18n="formulaTitle"></summary>
+            <div class="formula-step">
+              <span class="lbl" data-i18n="formulaB1"></span>
+              <span class="eq" id="liveEqB1"></span>
+            </div>
+            <div class="formula-step">
+              <span class="lbl" data-i18n="formulaB2"></span>
+              <span class="eq" id="liveEqB2"></span>
+            </div>
+            <div class="formula-step">
+              <span class="lbl" data-i18n="formulaA"></span>
+              <span class="eq" id="liveEqA"></span>
+            </div>
+            <div class="formula-step">
+              <span class="lbl" data-i18n="formulaB3"></span>
+              <span class="eq" id="liveEqB3"></span>
+            </div>
+          </details>
+
+          <div class="section">
+            <h3 data-i18n="secPresets"></h3>
+            <div class="btn-grid-2">
+              <button data-preset="q32" class="active" data-i18n="prQ32"></button>
+              <button data-preset="guessR" data-i18n="prGuessR"></button>
+              <button data-preset="upright" data-i18n="prUpright"></button>
+              <button data-preset="heavy" data-i18n="prHeavy"></button>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3 data-i18n="secPosture"></h3>
+            <button id="btnPlayPosture" style="width:100%;margin-bottom:8px;" aria-pressed="false"></button>
+            <div class="slider-wrap">
+              <div class="slider-head">
+                <label for="sliderPosture" data-i18n="postureLabel"></label>
+                <strong id="numPosture">0°</strong>
+              </div>
+              <input id="sliderPosture" type="range" min="0" max="90" step="1" value="0" />
+              <div class="slider-ticks" aria-hidden="true"><span>0° (Fig w)</span><span>45°</span><span>90° (Fig y)</span></div>
+            </div>
+            <h3 style="margin-top:10px;" data-i18n="xrayLabel"></h3>
+            <div class="btn-grid-3">
+              <button data-xray="0.15" data-i18n="xrayBody" aria-pressed="false"></button>
+              <button data-xray="0.45" class="active" data-i18n="xrayBlend" aria-pressed="true"></button>
+              <button data-xray="0.96" data-i18n="xrayRod" aria-pressed="false"></button>
+            </div>
+          </div>
+
+          <details class="section" open>
+            <summary data-i18n="secParams"></summary>
+            <div class="slider-wrap">
+              <div class="slider-head"><label for="sliderL" data-i18n="paramL"></label><strong id="numL">100 N</strong></div>
+              <input id="sliderL" type="range" min="0" max="300" step="10" value="100" />
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-head"><label for="sliderW" data-i18n="paramW"></label><strong id="numW">500 N</strong></div>
+              <input id="sliderW" type="range" min="300" max="800" step="20" value="500" />
+            </div>
+            <div class="slider-wrap">
+              <div class="slider-head"><label for="sliderTheta" data-i18n="paramTheta"></label><strong id="numTheta">10°</strong></div>
+              <input id="sliderTheta" type="range" min="5" max="30" step="1" value="10" />
+            </div>
+          </details>
+
+          <details class="section" open>
+            <summary data-i18n="secOverlays"></summary>
+            <div class="btn-grid-2" style="margin-bottom:8px;">
+              <button id="btnToggleR" class="active" data-i18n="toggleR" aria-pressed="true"></button>
+              <button id="btnToggleArm" class="active" data-i18n="toggleMomentArm" aria-pressed="true"></button>
+            </div>
+            <div class="btn-grid-2" style="margin-bottom:8px;">
+              <button id="btnToggleComp" data-i18n="toggleComponents" aria-pressed="false"></button>
+              <button id="btnToggleDims" class="active" data-i18n="toggleDims" aria-pressed="true"></button>
+            </div>
+            <button id="btnEcoMode" style="width:100%;" data-i18n="ecoMode" aria-pressed="false"></button>
+          </details>
+
+          <div class="section">
+            <label for="partPicker" style="display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;" data-i18n="partPickerLabel"></label>
+            <select id="partPicker"></select>
+          </div>
+        </div>
+
+        <!-- TAB 2: 2D DIAGRAM & MARKING SCHEME -->
+        <div id="panel-diagram" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-diagram">
+          <div class="section">
+            <h3 data-i18n="diagramTitle"></h3>
+            <canvas id="diagramCanvas" width="460" height="440"></canvas>
+          </div>
+          <div class="section">
+            <h3 data-i18n="schemeTitle"></h3>
+            <div id="diagramSchemeList"></div>
+          </div>
+          <details class="section glossary-sec" open>
+            <summary data-i18n="glossaryTitle"></summary>
+            <table class="glossary-table" id="glossaryTable"></table>
+          </details>
+        </div>
+
+        <!-- TAB 3: EXAM QUIZ -->
+        <div id="panel-quiz" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-quiz">
+          <div class="section">
+            <label class="quiz-sync-row">
+              <input id="chkQuizAutoSync" type="checkbox" checked />
+              <span data-i18n="quizAutoDemo"></span>
+            </label>
+            <div id="quizSummary" class="quiz-summary hidden"></div>
+            <div id="quizActiveCard">
+              <div id="quizMeta" class="quiz-meta"></div>
+              <div id="quizQuestion" class="quiz-q"></div>
+              <div id="quizOptions" class="quiz-opts"></div>
+              <div id="quizFeedback" class="quiz-fb hidden"></div>
+              <div class="btn-grid-3">
+                <button id="btnQuizPrev" data-i18n="quizPrev"></button>
+                <button id="btnQuizDemo" data-i18n="quizDemoBtn"></button>
+                <button id="btnQuizNext" data-i18n="quizNext"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="aside-footer" data-i18n="footerAttr"></footer>
+    </aside>
+  </main>
+
+  <script type="module" src="./src/interactiveMain.js"></script>
+</body>
+</html>
